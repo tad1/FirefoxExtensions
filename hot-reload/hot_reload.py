@@ -139,6 +139,8 @@ class WatchdogHandler(FileSystemEventHandler):
         print(f"[FSWatchdog] modified file: {event.src_path}")
         self.addonController.reload(self.path)
         
+def run_firefox_wrapper(port, clear):
+    return run_firefox(port, clear)
 
 def main(paths=[os.getcwd()], clear=False):
     port = get_free_tcp_port()
@@ -152,7 +154,7 @@ def main(paths=[os.getcwd()], clear=False):
         watchdogs.append(observer)
 
 
-    firefox = Process(target=lambda: run_firefox(port, clear))
+    firefox = Process(target=run_firefox_wrapper, args=(port, clear))
     firefox.start()
     addonController.init()
     [observer.start() for observer in watchdogs]
