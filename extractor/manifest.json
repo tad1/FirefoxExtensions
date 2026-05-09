@@ -1,0 +1,28 @@
+{
+    "author": "author",
+    "manifest_version": 2,
+    "version": "1.0",
+    "name": "HTML extractor",
+    "description": "",
+    "devtools_page": "./devtools/devtools-page.html",
+    "content_scripts": [{
+        "matches": ["<all_urls>"],
+        "js": ["./content_scripts/picker.js"],
+        "css": ["./content_scripts/picker.css"],
+        "run_at": "document_end"
+    }],
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "extractor@tad1.dev"
+        }
+    },
+    "icons": {
+        "48": "icons/star.png"
+    },
+    "permissions": [
+        "<all_urls>"
+    ],
+    "background": {
+        "scripts": ["background_script.js"]
+    }
+}

@@ -1,0 +1,12 @@
+.__node_picked {
+
+}
+
+
+.__node_selected{
+    background-color: rgba(150, 0, 0, 100%) !important;
+}
+
+.__node_predicted{
+    background-color: rgb(250, 233, 0) !important;
+}
