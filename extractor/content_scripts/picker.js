@@ -9,53 +9,63 @@ let context = document.body;
 /**
  * @type {HTMLElement}
  * */ 
-
+// Adding an additional container allow to set the `relative` target
+const pickerContainer = document.createElement("div");
+pickerContainer.style.cssText = `
+    display: contents;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2147483647;
+`
 const pickVisual = document.createElement("div");
 pickVisual.style.cssText = `
-    position: fixed;
+    position: absolute;
     background-color: hsl(197, 71%, 73%);
     opacity: 0.6;
-    pointer-events: none;
     z-index: 2147483647;
 `
 const horizontalLine = document.createElement("div");
 horizontalLine.style.cssText = `
-    position: fixed;
+    position: absolute;
     width: 100%;
     left: 0;
     outline: 1px dashed hsl(200, 100%, 40%);
-    pointer-events: none;
     z-index: 2147483647;
 `;
 const verticalLine = document.createElement("div");
 verticalLine.style.cssText = `
-    position: fixed;
+    position: absolute;
     height: 100%;
     top: 0;
     outline: 1px dashed hsl(200, 100%, 40%);
-    pointer-events: none;
     z-index: 2147483647;
 `;
+pickerContainer.appendChild(pickVisual);
+pickerContainer.appendChild(horizontalLine);
+pickerContainer.appendChild(verticalLine);
 
+// This shouldn't affect website
+// document.body.style.position = "relative";
 
 const handleMove = (e)=>{
     const element = e.target;
     if(hovered_element !== element){
-        hovered_element.className = hovered_element.className.split(" ").filter(v => v !== "__node_picked").join(" ");
-        element.className = element.className + " __node_picked";
-        hovered_element = element;
-        const rect = e.target.getBoundingClientRect();
-        pickVisual.style.top = rect.top + "px";
-        pickVisual.style.left = rect.left + "px";
+        element.classList?.add("__node_picked");
+        const rect = element.getBoundingClientRect();
+        const offsetTop = rect.top + window.scrollY;
+        const offsetLeft = rect.left + window.scrollX;
+        pickVisual.style.top = offsetTop + "px";
+        pickVisual.style.left = offsetLeft + "px";
         pickVisual.style.width = rect.width + "px";
         pickVisual.style.height = rect.height + "px";
-        horizontalLine.style.top = rect.top + "px";
+        horizontalLine.style.top = offsetTop + "px";
+        horizontalLine.style.left = window.scrollX + "px";
         horizontalLine.style.height = rect.height + "px";
-        verticalLine.style.left = rect.left + "px";
+        verticalLine.style.top = window.scrollY + "px";
+        verticalLine.style.left = offsetLeft + "px";
         verticalLine.style.width = rect.width + "px";
     }
 }
-
 
 var hovered_element = document.createElement("u")
 /**
@@ -70,9 +80,8 @@ const handleClick = (e)=>{
     document.removeEventListener('click', handleClick);
 
     selectedNodes.push(e.target);
-    pickVisual.remove();
+    pickerContainer.remove();
     e.target.classList.toggle("__node_selected")
-
     hovered_element.classList.remove("__node_picked")
     browser.runtime.sendMessage({type: "picked"})
 }
@@ -80,9 +89,7 @@ const handleClick = (e)=>{
 const handlePickerStart = ()=>{
     document.addEventListener('pointermove', handleMove)
     document.addEventListener('click', handleClick)
-    document.body.appendChild(pickVisual);
-    document.body.appendChild(horizontalLine);
-    document.body.appendChild(verticalLine);
+    document.body.appendChild(pickerContainer);
 }
 
 const predict = ()=>{
