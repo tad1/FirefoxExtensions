@@ -11,40 +11,16 @@ from run_firefox import run_firefox, get_free_tcp_port, _profile_name
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
+from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
 
 def dictToMsg(dict: dict) -> str:
-    string = json.dumps(dict).replace(' ', '')
-    return f"{len(string)}:{string}"
-    
+    return json.dumps(dict).replace(' ', '')
 
-def sendMsg(socket: socket.socket, req: dict):
-    msg = dictToMsg(req)
-    socket.send(msg.encode())
-    logging.info(f"sent: {msg}")
+def sendMsg(socket, dict):
+    rdp_send(socket, dictToMsg(dict))
 
-def rcvMsg(socket: socket.socket):
-    resp = ''
-    num_buffer = bytearray()
-    MAX_NUM_BUFF_SIZE = 10
-    try:
-        char = socket.recv(1)[0]
-        n_char = 0
-        while char != ord(':'):
-            num_buffer.append(char)
-            char = socket.recv(1)[0]
-            n_char += 1
-            if(n_char >= MAX_NUM_BUFF_SIZE):
-                raise "[rcvMsg]: bad input"
-        
-        expected_bytes = int(num_buffer.decode())
-
-        resp = socket.recv(expected_bytes)
-        resp = resp.decode()
-        
-    finally:
-        logging.debug(resp)
-        resp = json.loads(resp)
-        return resp
+def rcvMsg(socket):
+    return json.loads(rdp_receive(socket))
 
 class AddonDestriptor(NamedTuple):
     path: str
@@ -86,7 +62,7 @@ class FirefoxAddonsController():
         assert self.connected is True
 
         sendMsg(self.soc, {'to': 'root', 'type': 'getRoot'})
-        rcvMsg(self.soc) # ignore first response
+        rcvMsg(self.soc) # ignore the browser greeting
         root = rcvMsg(self.soc)
         if(root['addonsActor']):
             self.addonsActor = root['addonsActor']

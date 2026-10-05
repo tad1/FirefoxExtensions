@@ -4,7 +4,11 @@ import subprocess
 import socket
 import traceback
 import logging
+import signal
+from pathlib import Path
+import json
 import sys
+import fcntl
 
 _user_settings = "user.js"
 _profile_name = "firefox-hot-reload-profile"
@@ -24,9 +28,38 @@ user_pref("startup.homepage_welcome_url", "about:blank");
 user_pref("browser.startup.homepage", "about:blank");
 // remove Manjaro bookmarks (example)
 user_pref("distribution.Manjaro.bookmarksProcessed", true);
+
+// this one allows agents to see the console output
+user_pref("devtools.console.stdout.content", true);
 """
 _cwd = os.getcwd()
 
+def handle_clear(signum, frame):
+    # for some reason using print here does something terrible and the `rmtree` is never called
+    #   it's a random rabbit hole maybe worth investigating in free time
+    # print('clearing: Signal handler called with signal', signum)
+    shutil.rmtree(_profile_name)
+
+
+RUN_FILE = Path(".foxctl/run.json")
+LOCK_FILE = Path(".foxctl/run.lock")
+def set_dotdir():
+    Path(".foxctl").mkdir(exist_ok=True)
+    LOCK_FILE.touch()
+
+# TODO: handle any path
+def get_run_info() -> tuple[int, int]:
+    """Returns pid and port of a firefox instance running in cwd, returns None if not found
+
+    Returns:
+        tuple[int, int]: (pid, port)
+    """
+    if not RUN_FILE.exists():
+        return None
+
+    with RUN_FILE.open("r") as f:
+        res = json.load(f)
+        return (res["pid"], res["port"])
 
 def get_free_tcp_port():
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -40,24 +73,37 @@ def run_firefox(debugger_port, clear=True):
         os.mkdir(_profile_name)
     except FileExistsError:
         pass
-    try:
-        with open(os.path.join(_profile_name, "user.js"), "w") as profile:
-            profile.write(_default_user_js)
-            try:
-                with open(_user_settings) as config:
-                    print(f"found {_user_settings}")
-                    shutil.copyfileobj(config, profile)
-            except:
-                pass
-        
-
-        print(f"running firefox with debugger, at localhost:{debugger_port}")
-        subprocess.run([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"])
-    except KeyboardInterrupt:
-        print("Exception!")
-        pass
-    except Exception:
-        traceback.print_exc(file=sys.stdout)
+    # if clear:
+    #     signal.signal(signal.SIGHUP, handle_clear)
+    #     signal.signal(signal.SIGTERM, handle_clear)
+    set_dotdir()
+    with LOCK_FILE.open() as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+    
+        try:
+            with open(os.path.join(_profile_name, "user.js"), "w") as profile:
+                profile.write(_default_user_js)
+                try:
+                    with open(_user_settings) as config:
+                        print(f"found {_user_settings}")
+                        shutil.copyfileobj(config, profile)
+                except:
+                    pass
+                    
+            proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"])
+            with RUN_FILE.open("w") as f:
+                json.dump({"pid": proc.pid, "port": debugger_port},f)
+            
+            print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
+            proc.wait()
+        except KeyboardInterrupt:
+            print("Exception!")
+            pass
+        except Exception:
+            traceback.print_exc(file=sys.stdout)
+        finally:
+            RUN_FILE.unlink(missing_ok=True)
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
     if clear:
         print("clearing!")
         shutil.rmtree(_profile_name)
