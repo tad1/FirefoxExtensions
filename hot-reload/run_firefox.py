@@ -47,6 +47,7 @@ def set_dotdir():
     Path(".foxctl").mkdir(exist_ok=True)
     LOCK_FILE.touch()
 
+
 # TODO: handle any path
 def get_run_info() -> tuple[int, int]:
     """Returns pid and port of a firefox instance running in cwd, returns None if not found
@@ -54,12 +55,19 @@ def get_run_info() -> tuple[int, int]:
     Returns:
         tuple[int, int]: (pid, port)
     """
-    if not RUN_FILE.exists():
+    if not LOCK_FILE.exists():
         return None
-
-    with RUN_FILE.open("r") as f:
-        res = json.load(f)
-        return (res["pid"], res["port"])
+    
+    with LOCK_FILE.open() as lock_file:
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError: # process is running and locks the file
+            with RUN_FILE.open("r") as f:
+                res = json.load(f)
+                return (res["pid"], res["port"])
+        
+        fcntl.flock(lock_file, fcntl.LOCK_UN)
+        return None
 
 def get_free_tcp_port():
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

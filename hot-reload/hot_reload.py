@@ -107,9 +107,11 @@ class WatchdogHandler(FileSystemEventHandler):
         super().__init__()
         self.addonController = addonController
         self.path = path
-
+    
     def on_closed(self, event):
-        if(os.path.abspath(event.src_path).startswith(os.path.join(os.getcwd(), _profile_name))):
+        ignored_paths = [".foxctl", _profile_name]
+        ignored_abs_paths = [os.path.join(os.getcwd(), path) for path in ignored_paths]
+        if(os.path.abspath(event.src_path).startswith(tuple(ignored_abs_paths))):
             return
         logging.info(event)
         print(f"[FSWatchdog] modified file: {event.src_path}")
