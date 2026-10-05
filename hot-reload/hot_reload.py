@@ -6,12 +6,14 @@ import os
 import socket
 import time
 
-from multiprocessing import Process
-from run_firefox import run_firefox, get_free_tcp_port, _profile_name
+from threading import Thread
+from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
+import signal
+import sys
 
 def dictToMsg(dict: dict) -> str:
     return json.dumps(dict).replace(' ', '')
@@ -130,12 +132,20 @@ def main(paths=[os.getcwd()], clear=False):
         observer = Observer()
         observer.schedule(event_handler=wdgHanlder, path=path, recursive=True)
         watchdogs.append(observer)
-
-
-    firefox = Process(target=run_firefox_wrapper, args=(port, clear))
+    
+    firefox = Thread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
+    def teardown(signum, frame):
+        signal.signal(signum, signal.SIG_DFL)
+        RUN_FILE.unlink(missing_ok=True)
+        sys.exit(128+signum)
+        
+    signal.signal(signal.SIGTERM, teardown)
+    signal.signal(signal.SIGHUP, teardown)
+        
     firefox.start()
     addonController.init()
     [observer.start() for observer in watchdogs]
+    
     try:
         firefox.join()
     except KeyboardInterrupt:

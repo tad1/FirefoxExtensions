@@ -9,6 +9,7 @@ from pathlib import Path
 import json
 import sys
 import fcntl
+import time
 
 _user_settings = "user.js"
 _profile_name = "firefox-hot-reload-profile"
@@ -47,6 +48,16 @@ def set_dotdir():
     Path(".foxctl").mkdir(exist_ok=True)
     LOCK_FILE.touch()
 
+def set_pdeathsig():
+    # you should hate me, yes
+    #  there are no good excuses for this crime; it's all the mess and I don't want to clean it
+    parent = os.getppid()
+    import ctypes
+    libc = ctypes.CDLL("libc.so.6", use_errno=True)
+    PR_SET_PDEATHSIG = 1
+    libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    if parent <= 1 or os.getppid() != parent:
+        os._exit(0)
 
 # TODO: handle any path
 def get_run_info() -> tuple[int, int]:
@@ -76,7 +87,23 @@ def get_free_tcp_port():
     tcp.close()
     return port
 
+def wait_for_debugger(port, timeout=20.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        s = socket.socket()
+        s.settimeout(0.5)
+        try:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        finally:
+            s.close()
+        time.sleep(0.1)
+    return False
+    
+
 def run_firefox(debugger_port, clear=True):
+    print("spawned the worker!")
+    
     try:
         os.mkdir(_profile_name)
     except FileExistsError:
@@ -86,7 +113,7 @@ def run_firefox(debugger_port, clear=True):
     #     signal.signal(signal.SIGTERM, handle_clear)
     set_dotdir()
     with LOCK_FILE.open() as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     
         try:
             with open(os.path.join(_profile_name, "user.js"), "w") as profile:
@@ -97,13 +124,18 @@ def run_firefox(debugger_port, clear=True):
                         shutil.copyfileobj(config, profile)
                 except:
                     pass
-                    
-            proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"])
-            with RUN_FILE.open("w") as f:
-                json.dump({"pid": proc.pid, "port": debugger_port},f)
             
-            print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
-            proc.wait()
+
+            proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
+            
+            is_ok = wait_for_debugger(debugger_port)
+            if is_ok:
+                with RUN_FILE.open("w") as f:
+                    json.dump({"pid": proc.pid, "port": debugger_port},f)
+                
+                print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
+                proc.wait()
+            
         except KeyboardInterrupt:
             print("Exception!")
             pass

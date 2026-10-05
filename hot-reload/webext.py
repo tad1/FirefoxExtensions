@@ -3,7 +3,7 @@ import argparse, argcomplete
 import logging
 import os
 import shutil
-
+from run_firefox import set_pdeathsig
 
 import hot_reload
 
@@ -13,6 +13,7 @@ def handle_new(args):
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 def handle_run(args):
+    set_pdeathsig()
     log_numeric_level = getattr(logging, args.log)
     logging.basicConfig(level=log_numeric_level)
     hot_reload.main(paths=args.path, clear=(not args.n))
