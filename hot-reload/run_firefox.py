@@ -60,25 +60,32 @@ def set_pdeathsig():
         os._exit(0)
 
 # TODO: handle any path
+def is_instance_running() -> bool:
+    if not LOCK_FILE.exists():
+        return False
+
+    with LOCK_FILE.open() as lock_file:
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError: # process is running and locks the file
+            return True
+        
+        fcntl.flock(lock_file, fcntl.LOCK_UN)
+        return False
+
 def get_run_info() -> tuple[int, int]:
     """Returns pid and port of a firefox instance running in cwd, returns None if not found
 
     Returns:
         tuple[int, int]: (pid, port)
     """
-    if not LOCK_FILE.exists():
-        return None
     
-    with LOCK_FILE.open() as lock_file:
-        try:
-            fcntl.flock(lock_file, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError: # process is running and locks the file
-            with RUN_FILE.open("r") as f:
-                res = json.load(f)
-                return (res["pid"], res["port"])
+    if is_instance_running() and RUN_FILE.exists():
+        with RUN_FILE.open("r") as f:
+            res = json.load(f)
+            return (res["pid"], res["port"])
         
-        fcntl.flock(lock_file, fcntl.LOCK_UN)
-        return None
+    return None
 
 def get_free_tcp_port():
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
