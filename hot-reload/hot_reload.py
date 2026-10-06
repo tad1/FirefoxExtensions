@@ -7,7 +7,7 @@ import socket
 import time
 
 from threading import Thread
-from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE
+from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE, get_run_info, LOCK_FILE
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -137,6 +137,11 @@ def main(paths=[os.getcwd()], clear=False):
         observer = Observer()
         observer.schedule(event_handler=wdgHanlder, path=path, recursive=True)
         watchdogs.append(observer)
+    
+    if (info := get_run_info()) is not None:
+        logging.error(f"cannot acquire lock file in {LOCK_FILE.absolute()}, firefox instance is already running with PID:{info[0]}")
+        raise RuntimeError(f"a firefox instance is already running at current directory directory with PID:{info[0]}")
+    # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
     
     firefox = Thread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
     def teardown(signum, frame):
