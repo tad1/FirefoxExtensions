@@ -16,7 +16,7 @@ def handle_run(args):
     set_pdeathsig()
     log_numeric_level = getattr(logging, args.log)
     logging.basicConfig(level=log_numeric_level)
-    hot_reload.main(paths=args.path, clear=(not args.n))
+    hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -27,7 +27,7 @@ if __name__ == "__main__":
 
     parser_run.add_argument('path', type=str, nargs="*", default=[os.getcwd()])
     parser_run.add_argument('--log', type=str, required=False, default="WARNING", choices=["DEBUG", "INFO", "WARNING", "WARN", "ERROR", "CRITICAL"])
-    parser_run.add_argument('-n', action='store_true')
+    parser_run.add_argument('--preserve-profile', action='store_true', help="when set: preserve and reuse existing firefox profile; default behavior is: to remove profile - best effort clean at the end of run, and guaranteed clean with new run.")
     parser_run.set_defaults(func=handle_run)
     
 

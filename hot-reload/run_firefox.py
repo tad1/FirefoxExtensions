@@ -104,26 +104,30 @@ def wait_for_debugger(port, timeout=20.0):
 def run_firefox(debugger_port, clear=True):
     print("spawned the worker!")
     
-    try:
-        os.mkdir(_profile_name)
-    except FileExistsError:
-        pass
-    # if clear:
-    #     signal.signal(signal.SIGHUP, handle_clear)
-    #     signal.signal(signal.SIGTERM, handle_clear)
+    PROFILE_PATH = Path(_profile_name)
+    USER_SETTINGS = PROFILE_PATH / "user.js"
+    
     set_dotdir()
     with LOCK_FILE.open() as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    
         try:
-            with open(os.path.join(_profile_name, "user.js"), "w") as profile:
-                profile.write(_default_user_js)
-                try:
-                    with open(_user_settings) as config:
-                        print(f"found {_user_settings}")
-                        shutil.copyfileobj(config, profile)
-                except:
-                    pass
+            
+            if clear is True and PROFILE_PATH.is_dir():
+                shutil.rmtree(PROFILE_PATH)
+            
+            PROFILE_PATH.mkdir(exist_ok=True)
+            if clear is False and USER_SETTINGS.exists():
+                # preserve the existing profile
+                pass 
+            else:
+                with open(PROFILE_PATH / "user.js", "w") as profile:
+                    profile.write(_default_user_js)
+                    try:
+                        with open(_user_settings) as config:
+                            print(f"found {_user_settings}")
+                            shutil.copyfileobj(config, profile)
+                    except Exception:
+                        pass
             
 
             proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
