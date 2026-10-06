@@ -30,6 +30,8 @@ class AddonDestriptor(NamedTuple):
     object: str
     actor: str
 
+class AddonInstallFailed(Exception):
+    pass
 class FirefoxAddonsController():
     addonsDescriptors : dict[str, AddonDestriptor] = {}
     initalized = False
@@ -78,10 +80,13 @@ class FirefoxAddonsController():
 
         sendMsg(self.soc, {'to': self.addonsActor, 'type': 'installTemporaryAddon', 'addonPath': path, 'openDevTools':'true'})
         resp = rcvMsg(self.soc) # ignore {'from': 'root', 'type': 'addonsChanged'}
-        while('addon' not in resp):
+        while(resp["from"] != self.addonsActor):
             resp = rcvMsg(self.soc)
 
         logging.debug(resp)
+        if "error" in resp:
+            logging.error(resp["message"])
+            raise AddonInstallFailed(resp["message"])
         
         assert resp['addon'] is not None
         
