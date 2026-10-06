@@ -7,7 +7,7 @@ import socket
 import time
 
 from threading import Thread
-from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE, get_run_info, LOCK_FILE
+from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -127,44 +127,65 @@ class WatchdogHandler(FileSystemEventHandler):
 def run_firefox_wrapper(port, clear):
     return run_firefox(port, clear)
 
-def main(paths=[os.getcwd()], clear=False):
-    port = get_free_tcp_port()
-    addonController = FirefoxAddonsController(port, paths=paths)
 
-    watchdogs : list[Observer] = []
-    for path in paths:
-        wdgHanlder = WatchdogHandler(addonController, path)
-        observer = Observer()
-        observer.schedule(event_handler=wdgHanlder, path=path, recursive=True)
-        watchdogs.append(observer)
-    
-    if (info := get_run_info()) is not None:
-        logging.error(f"cannot acquire lock file in {LOCK_FILE.absolute()}, firefox instance is already running with PID:{info[0]}")
-        raise RuntimeError(f"a firefox instance is already running at current directory directory with PID:{info[0]}")
-    # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
-    
-    firefox = Thread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
-    def teardown(signum, frame):
-        signal.signal(signum, signal.SIG_DFL)
-        RUN_FILE.unlink(missing_ok=True)
-        sys.exit(128+signum)
-        
-    signal.signal(signal.SIGTERM, teardown)
-    signal.signal(signal.SIGHUP, teardown)
-        
-    firefox.start()
-    addonController.init()
-    [observer.start() for observer in watchdogs]
-    
+RUN_EXIT_CODES = {
+    "exited normally":0,
+    "another run already active":3,        
+    "addon install failed":4
+}
+
+class LockFailed(Exception):
+    pass
+
+def main(paths=[os.getcwd()], clear=False) -> int:
     try:
-        firefox.join()
-    except KeyboardInterrupt:
-        # I have no idea; why this works. 
-        # It appears that simply ignoring KeyboardInterrupt sends the signal to the firefox process
-        pass 
-    print("closed firefox!")
-    [observer.stop() for observer in watchdogs]
-    print("finished!")
+        port = get_free_tcp_port()
+        addonController = FirefoxAddonsController(port, paths=paths)
+
+        watchdogs : list[Observer] = []
+        for path in paths:
+            wdgHanlder = WatchdogHandler(addonController, path)
+            observer = Observer()
+            observer.schedule(event_handler=wdgHanlder, path=path, recursive=True)
+            watchdogs.append(observer)
+        
+        if is_instance_running():
+            if (info := get_run_info()) is not None:
+                pid = info[0]
+            else:
+                pid = "unknown"
+            logging.error(f"cannot acquire lock file in {LOCK_FILE.absolute()}, firefox instance is already running with PID:{pid}")
+            raise LockFailed(f"a firefox instance is already running at current directory with PID:{pid}")
+                
+        # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
+        
+        firefox = Thread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
+        def teardown(signum, frame):
+            signal.signal(signum, signal.SIG_DFL)
+            RUN_FILE.unlink(missing_ok=True)
+            sys.exit(128+signum)
+            
+        signal.signal(signal.SIGTERM, teardown)
+        signal.signal(signal.SIGHUP, teardown)
+            
+        firefox.start()
+        addonController.init()
+        [observer.start() for observer in watchdogs]
+        
+        try:
+            firefox.join()
+        except KeyboardInterrupt:
+            # I have no idea; why this works. 
+            # It appears that simply ignoring KeyboardInterrupt sends the signal to the firefox process
+            pass 
+        print("closed firefox!")
+        [observer.stop() for observer in watchdogs]
+        print("finished!")
+    except LockFailed:
+        return RUN_EXIT_CODES['another run already active']
+    except AddonInstallFailed:
+        return RUN_EXIT_CODES['addon install failed']
+    return RUN_EXIT_CODES["exited normally"]
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

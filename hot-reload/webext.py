@@ -2,6 +2,7 @@
 import argparse, argcomplete
 import logging
 import os
+import sys
 import shutil
 from run_firefox import set_pdeathsig
 
@@ -16,7 +17,7 @@ def handle_run(args):
     set_pdeathsig()
     log_numeric_level = getattr(logging, args.log)
     logging.basicConfig(level=log_numeric_level)
-    hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
+    return hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -40,6 +41,6 @@ if __name__ == "__main__":
 
     if args.command is None:
         args = parser_run.parse_args()
-        handle_run(args)
+        sys.exit(handle_run(args))
     else:
-        args.func(args)
+        sys.exit(args.func(args))
