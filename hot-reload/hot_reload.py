@@ -54,11 +54,25 @@ class FirefoxAddonsController():
         else:
             logging.info(f"[FirefoxAddonsController] connected to remote debugger at 127.0.0.1:{self.port}")
 
+    # note, ugly couping with `try_init` collapse to a single function
     def init(self):
         while(not self.connected):
             self._try_connect()
             time.sleep(self.CONNECTION_TIMEOUT)
+        self.installAllTempAddons()
 
+    def try_init(self) -> bool:
+        """
+        Returns:
+            bool: true on successful initialization
+        """
+        self._try_connect()
+        if self.connected:
+            self.installAllTempAddons()
+        
+        return self.connected
+
+    def installAllTempAddons(self):
         for path in self.paths:
             self.installTempAddon(path)
 
@@ -123,7 +137,7 @@ class WatchdogHandler(FileSystemEventHandler):
         logging.info(event)
         print(f"[FSWatchdog] modified file: {event.src_path}")
         self.addonController.reload(self.path)
-        
+
 def run_firefox_wrapper(port, clear):
     return run_firefox(port, clear)
 
@@ -131,11 +145,36 @@ def run_firefox_wrapper(port, clear):
 RUN_EXIT_CODES = {
     "exited normally":0,
     "another run already active":3,        
-    "addon install failed":4
+    "the browser did not come up":4,
+    "no response within the deadline": 6,
+    "addon install failed":7,
 }
 
 class LockFailed(Exception):
     pass
+
+class FirefoxFailed(Exception):
+    pass
+
+
+
+# Source - https://stackoverflow.com/a/66292378
+# Posted by cebor, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-10-11, License - CC BY-SA 4.0
+
+class RaisingThread(Thread):
+  def run(self):
+    self._exc = None
+    try:
+      super().run()
+    except Exception as e:
+      self._exc = e
+
+  def join(self, timeout=None):
+    super().join(timeout=timeout)
+    if self._exc:
+      raise self._exc
+
 
 def main(paths=[os.getcwd()], clear=False) -> int:
     try:
@@ -159,7 +198,7 @@ def main(paths=[os.getcwd()], clear=False) -> int:
                 
         # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
         
-        firefox = Thread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
+        firefox = RaisingThread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
         def teardown(signum, frame):
             signal.signal(signum, signal.SIG_DFL)
             RUN_FILE.unlink(missing_ok=True)
@@ -167,9 +206,25 @@ def main(paths=[os.getcwd()], clear=False) -> int:
             
         signal.signal(signal.SIGTERM, teardown)
         signal.signal(signal.SIGHUP, teardown)
-            
+        
+        
         firefox.start()
-        addonController.init()
+        while not addonController.try_init():
+            try:
+                firefox.join(0.1)
+                if not firefox.is_alive():
+                    logging.error("the browser exited before the debugger became reachable")
+                    raise FirefoxFailed()
+            except TimeoutError as e:
+                logging.error(e.args[0])
+                raise TimeoutError()
+            except FileNotFoundError:
+                logging.error("could not launch 'firefox': No such file or directory (is it on PATH?)")
+                raise FirefoxFailed()
+            except Exception as e:
+                logging.error(f"failed at launching firefox: {e}")
+                raise FirefoxFailed()
+            
         [observer.start() for observer in watchdogs]
         
         try:
@@ -185,6 +240,10 @@ def main(paths=[os.getcwd()], clear=False) -> int:
         return RUN_EXIT_CODES['another run already active']
     except AddonInstallFailed:
         return RUN_EXIT_CODES['addon install failed']
+    except FirefoxFailed:
+        return RUN_EXIT_CODES['the browser did not come up']
+    except TimeoutError:
+        return RUN_EXIT_CODES['no response within the deadline']
     return RUN_EXIT_CODES["exited normally"]
 
 if __name__ == "__main__":

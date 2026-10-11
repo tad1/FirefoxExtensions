@@ -139,26 +139,28 @@ def run_firefox(debugger_port, clear=True):
 
             proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
             
-            is_ok = wait_for_debugger(debugger_port)
+            DEBUGGER_TIMEOUT = 20#s
+            is_ok = wait_for_debugger(debugger_port, timeout=DEBUGGER_TIMEOUT)
             if is_ok:
                 with RUN_FILE.open("w") as f:
                     json.dump({"pid": proc.pid, "port": debugger_port},f)
                 
                 print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
                 proc.wait()
+            else:
+                raise TimeoutError(f"firefox did not open the debugger port within {DEBUGGER_TIMEOUT}s (pid:{proc.pid}, port:{debugger_port})")
             
         except KeyboardInterrupt:
             print("Exception!")
             pass
-        except Exception:
-            traceback.print_exc(file=sys.stdout)
+        except Exception as e:
+            raise e
         finally:
             RUN_FILE.unlink(missing_ok=True)
             fcntl.flock(lock_file, fcntl.LOCK_UN)
     if clear:
         print("clearing!")
         shutil.rmtree(_profile_name)
-    sys.exit(0)
 
 if __name__ == "__main__":
     port = get_free_tcp_port()
