@@ -7,7 +7,8 @@ import socket
 import time
 
 from threading import Thread
-from run_firefox import run_firefox, get_free_tcp_port, _profile_name, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
+from run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
+from path import PROFILE_DIRECTORY, CWD
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -130,7 +131,7 @@ class WatchdogHandler(FileSystemEventHandler):
         self.path = path
     
     def on_closed(self, event):
-        ignored_paths = [".foxctl", _profile_name]
+        ignored_paths = [".foxctl", PROFILE_DIRECTORY.relative_to(CWD)]
         ignored_abs_paths = [os.path.join(os.getcwd(), path) for path in ignored_paths]
         if(os.path.abspath(event.src_path).startswith(tuple(ignored_abs_paths))):
             return

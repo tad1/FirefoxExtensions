@@ -5,22 +5,25 @@ import os
 import sys
 import shutil
 from run_firefox import set_pdeathsig
+from path import CWD, PROJECT_TEMPLATE_DIRECTORY
 
 import hot_reload
 
 def handle_new(args):
-    dst = os.path.join(os.getcwd(), args.name)
-    src = os.path.join(os.path.dirname(os.path.realpath(__file__)), "project-template")
+    dst = CWD / args.name
+    src = PROJECT_TEMPLATE_DIRECTORY
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 def handle_run(args):
     set_pdeathsig()
     log_numeric_level = getattr(logging, args.log)
     logging.basicConfig(level=log_numeric_level)
+    
     return hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    
     command_subparser = parser.add_subparsers(dest='command', required=False)
     parser_run = command_subparser.add_parser('run')
     parser_new = command_subparser.add_parser('new')

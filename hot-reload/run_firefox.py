@@ -7,12 +7,10 @@ import logging
 import signal
 from pathlib import Path
 import json
-import sys
 import fcntl
 import time
+from path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE
 
-_user_settings = "user.js"
-_profile_name = "firefox-hot-reload-profile"
 _firefox_bin = "firefox"
 _default_user_js = """
 // those 2 are required to enable remote controll
@@ -39,13 +37,12 @@ def handle_clear(signum, frame):
     # for some reason using print here does something terrible and the `rmtree` is never called
     #   it's a random rabbit hole maybe worth investigating in free time
     # print('clearing: Signal handler called with signal', signum)
-    shutil.rmtree(_profile_name)
+    shutil.rmtree(PROFILE_DIRECTORY.resolve())
 
 
-RUN_FILE = Path(".foxctl/run.json")
-LOCK_FILE = Path(".foxctl/run.lock")
 def set_dotdir():
-    Path(".foxctl").mkdir(exist_ok=True)
+    # note, here's a hidden coupling of relation between files and directories
+    FOXCTL_DIRECTORY.mkdir(exist_ok=True)
     LOCK_FILE.touch()
 
 def set_pdeathsig():
@@ -111,33 +108,30 @@ def wait_for_debugger(port, timeout=20.0):
 def run_firefox(debugger_port, clear=True):
     print("spawned the worker!")
     
-    PROFILE_PATH = Path(_profile_name)
-    USER_SETTINGS = PROFILE_PATH / "user.js"
-    
     set_dotdir()
     with LOCK_FILE.open() as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
             
-            if clear is True and PROFILE_PATH.is_dir():
-                shutil.rmtree(PROFILE_PATH)
+            if clear is True and PROFILE_DIRECTORY.is_dir():
+                shutil.rmtree(PROFILE_DIRECTORY)
             
-            PROFILE_PATH.mkdir(exist_ok=True)
-            if clear is False and USER_SETTINGS.exists():
+            PROFILE_DIRECTORY.mkdir(exist_ok=True)
+            if clear is False and USER_SETTINGS_FILE.exists():
                 # preserve the existing profile
                 pass 
             else:
-                with open(PROFILE_PATH / "user.js", "w") as profile:
+                with open(PROFILE_DIRECTORY / "user.js", "w") as profile:
                     profile.write(_default_user_js)
                     try:
-                        with open(_user_settings) as config:
-                            print(f"found {_user_settings}")
+                        with open(USER_SETTINGS_FILE) as config:
+                            print(f"found {USER_SETTINGS_FILE}")
                             shutil.copyfileobj(config, profile)
                     except Exception:
                         pass
             
 
-            proc = subprocess.Popen([_firefox_bin, "-profile", os.path.join(_cwd, _profile_name), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
+            proc = subprocess.Popen([_firefox_bin, "-profile", PROFILE_DIRECTORY.resolve(), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
             
             DEBUGGER_TIMEOUT = 20#s
             is_ok = wait_for_debugger(debugger_port, timeout=DEBUGGER_TIMEOUT)
@@ -160,7 +154,7 @@ def run_firefox(debugger_port, clear=True):
             fcntl.flock(lock_file, fcntl.LOCK_UN)
     if clear:
         print("clearing!")
-        shutil.rmtree(_profile_name)
+        shutil.rmtree(PROFILE_DIRECTORY)
 
 if __name__ == "__main__":
     port = get_free_tcp_port()
