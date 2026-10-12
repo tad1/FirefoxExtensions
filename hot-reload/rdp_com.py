@@ -5,22 +5,23 @@
 #   It runs as long as it isn't interrupted
 #   At each stage it uses blocking read to read the 
 import socket
-import logging
 import time    
-from typing import Literal
 import socketserver
 import json
+from log import getLogger
 
-logger = logging.getLogger(__name__)
+run_logger = getLogger("run", __name__)
+rdp_logger = getLogger("rdp", __name__)
 
 def sendMsg(socket: socket.socket, req: str):
     try:
         json.loads(req)
     except json.decoder.JSONDecodeError as e:
-        logger.error(f"input error: malformed JSON line: {req}{e}")
+        run_logger.error(f"input error: malformed JSON line: {req}{e}")
         raise
     
     msg = f"{len(req.encode())}:" + req
+    rdp_logger.info(req)
     socket.send(msg.encode())
 
 def rcvMsg(socket: socket.socket):
@@ -30,7 +31,7 @@ def rcvMsg(socket: socket.socket):
     try:
         data = socket.recv(1)
         if data == b'':
-            logger.error("[rcvMsg]: connection was closed")
+            run_logger.error("[rcvMsg]: connection was closed")
             raise ConnectionAbortedError
         char = data[0]
         n_char = 0
@@ -39,13 +40,14 @@ def rcvMsg(socket: socket.socket):
             char = socket.recv(1)[0]
             n_char += 1
             if(n_char >= MAX_NUM_BUFF_SIZE):
-                logger.error("[rcvMsg]: bad input")
+                run_logger.error("[rcvMsg]: bad input")
                 raise
         
         expected_bytes = int(num_buffer.decode())
 
         resp = socket.recv(expected_bytes)
         resp = resp.decode()
+        rdp_logger.info(resp)
     except ConnectionError:
         raise
     finally:
@@ -84,9 +86,9 @@ class FirefoxCommunicationController():
         res = self.soc.connect_ex(("127.0.0.1", self.port))
         self.connected = True if res == 0 else False
         if(res != 0):
-            logging.info(f"[FirefoxCommunicationController] connection refused for 127.0.0.1:{self.port}")
+            run_logger.info(f"[FirefoxCommunicationController] connection refused for 127.0.0.1:{self.port}")
         else:
-            logging.info(f"[FirefoxCommunicationController] connected to remote debugger at 127.0.0.1:{self.port}")
+            run_logger.info(f"[FirefoxCommunicationController] connected to remote debugger at 127.0.0.1:{self.port}")
 
     def run(self):
         while(not self.connected):

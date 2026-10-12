@@ -1,15 +1,19 @@
+from io import TextIOWrapper
 import os
 import shutil
 import subprocess
 import socket
+import sys
+import threading
 import traceback
-import logging
 import signal
 from pathlib import Path
 import json
 import fcntl
 import time
-from path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE
+from typing import IO, TextIO
+from path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE, BROWSER_LOG_FILE
+from identity import RUN_ID
 
 _firefox_bin = "firefox"
 _default_user_js = """
@@ -71,10 +75,10 @@ def is_instance_running() -> bool:
         return False
 
 def get_run_info() -> tuple[int, int]:
-    """Returns pid and port of a firefox instance running in cwd, returns None if not found
+    """Returns pid, port, run_id of a firefox instance running in cwd, returns None if not found
 
     Returns:
-        tuple[int, int]: (pid, port)
+        tuple[int, int]: (pid, port, run_id)
     """
     
     if is_instance_running() and RUN_FILE.exists():
@@ -105,6 +109,13 @@ def wait_for_debugger(port, timeout=20.0):
     return False
     
 
+def tee_stream(stream: IO[bytes], sinks: list[TextIO|TextIOWrapper]):
+    for line in iter(stream.readline, b""):
+        for sink in sinks:
+            sink.write(line.decode())
+            sink.flush()
+
+
 def run_firefox(debugger_port, clear=True):
     print("spawned the worker!")
     
@@ -130,20 +141,21 @@ def run_firefox(debugger_port, clear=True):
                     except Exception:
                         pass
             
-
-            proc = subprocess.Popen([_firefox_bin, "-profile", PROFILE_DIRECTORY.resolve(), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig)
-            
-            DEBUGGER_TIMEOUT = 20#s
-            is_ok = wait_for_debugger(debugger_port, timeout=DEBUGGER_TIMEOUT)
-            if is_ok:
-                with RUN_FILE.open("w") as f:
-                    json.dump({"pid": proc.pid, "port": debugger_port},f)
+            with BROWSER_LOG_FILE.open('a') as browser_log_file:
+                    
+                proc = subprocess.Popen([_firefox_bin, "-profile", PROFILE_DIRECTORY.resolve(), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig, stdout=subprocess.PIPE, stderr=browser_log_file)
+                threading.Thread(target=tee_stream, args=(proc.stdout, [browser_log_file, sys.stdout]),daemon=True).start() 
+                DEBUGGER_TIMEOUT = 20#s
+                is_ok = wait_for_debugger(debugger_port, timeout=DEBUGGER_TIMEOUT)
+                if is_ok:
+                    with RUN_FILE.open("w") as f:
+                        json.dump({"pid": proc.pid, "port": debugger_port, "id": RUN_ID},f)
+                    
+                    print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
+                    proc.wait()
+                else:
+                    raise TimeoutError(f"firefox did not open the debugger port within {DEBUGGER_TIMEOUT}s (pid:{proc.pid}, port:{debugger_port})")
                 
-                print(f"running firefox with debugger, pid:{proc.pid} at localhost:{debugger_port}")
-                proc.wait()
-            else:
-                raise TimeoutError(f"firefox did not open the debugger port within {DEBUGGER_TIMEOUT}s (pid:{proc.pid}, port:{debugger_port})")
-            
         except KeyboardInterrupt:
             print("Exception!")
             pass

@@ -10,10 +10,10 @@ import os
 import json
 import sys
 from collections import Counter
-import logging
 from run_firefox import get_run_info
+from log import getLogger
 
-logger = logging.getLogger(__name__)
+logger = getLogger("run", __name__)
 
 def run():
     pass

@@ -1,20 +1,22 @@
 #!/usr/bin/env python
 import argparse, argcomplete
 import json
-import logging
 import os
 import socket
 import time
 
 from threading import Thread
 from run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
-from path import PROFILE_DIRECTORY, CWD
+from path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, CWD, setup_dot_foxctl_dir
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
 import signal
 import sys
+from log import getLogger
+
+logger = getLogger("run", __name__)
 
 def dictToMsg(dict: dict) -> str:
     return json.dumps(dict).replace(' ', '')
@@ -51,9 +53,9 @@ class FirefoxAddonsController():
         res = self.soc.connect_ex(("127.0.0.1", self.port))
         self.connected = True if res == 0 else False
         if(res != 0):
-            logging.info(f"[FirefoxAddonsController] connection refused for 127.0.0.1:{self.port}")
+            logger.info(f"[FirefoxAddonsController] connection refused for 127.0.0.1:{self.port}")
         else:
-            logging.info(f"[FirefoxAddonsController] connected to remote debugger at 127.0.0.1:{self.port}")
+            logger.info(f"[FirefoxAddonsController] connected to remote debugger at 127.0.0.1:{self.port}")
 
     # note, ugly couping with `try_init` collapse to a single function
     def init(self):
@@ -98,14 +100,14 @@ class FirefoxAddonsController():
         while(resp["from"] != self.addonsActor):
             resp = rcvMsg(self.soc)
 
-        logging.debug(resp)
+        logger.debug(resp)
         if "error" in resp:
-            logging.error(resp["message"])
+            logger.error(resp["message"])
             raise AddonInstallFailed(resp["message"])
         
         assert resp['addon'] is not None
         
-        logging.info(f"installed temporary addon from: {path}")
+        logger.info(f"installed temporary addon from: {path}")
 
         addon = resp['addon']
         id = addon['id']
@@ -122,7 +124,13 @@ class FirefoxAddonsController():
             sendMsg(self.soc, {'to': self.addonsDescriptors[path].actor, 'type': 'reload'})
 
 
+
+
+
 class WatchdogHandler(FileSystemEventHandler):
+    IGNORED_PATHS = [FOXCTL_DIRECTORY, PROFILE_DIRECTORY]
+    ABS_IGNORED_PATHS = [str(path.resolve()) for path in IGNORED_PATHS]
+    
     addonController : FirefoxAddonsController    
     path : str
     def __init__(self, addonController, path) -> None:
@@ -131,12 +139,9 @@ class WatchdogHandler(FileSystemEventHandler):
         self.path = path
     
     def on_closed(self, event):
-        ignored_paths = [".foxctl", PROFILE_DIRECTORY.relative_to(CWD)]
-        ignored_abs_paths = [os.path.join(os.getcwd(), path) for path in ignored_paths]
-        if(os.path.abspath(event.src_path).startswith(tuple(ignored_abs_paths))):
+        if(os.path.abspath(event.src_path).startswith(tuple(self.ABS_IGNORED_PATHS))):
             return
-        logging.info(event)
-        print(f"[FSWatchdog] modified file: {event.src_path}")
+        logger.info(event)
         self.addonController.reload(self.path)
 
 def run_firefox_wrapper(port, clear):
@@ -179,6 +184,7 @@ class RaisingThread(Thread):
 
 def main(paths=[os.getcwd()], clear=False) -> int:
     try:
+        setup_dot_foxctl_dir()
         port = get_free_tcp_port()
         addonController = FirefoxAddonsController(port, paths=paths)
 
@@ -194,7 +200,7 @@ def main(paths=[os.getcwd()], clear=False) -> int:
                 pid = info[0]
             else:
                 pid = "unknown"
-            logging.error(f"cannot acquire lock file in {LOCK_FILE.absolute()}, firefox instance is already running with PID:{pid}")
+            logger.error(f"cannot acquire lock file in {LOCK_FILE.absolute()}, firefox instance is already running with PID:{pid}")
             raise LockFailed(f"a firefox instance is already running at current directory with PID:{pid}")
                 
         # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
@@ -214,16 +220,16 @@ def main(paths=[os.getcwd()], clear=False) -> int:
             try:
                 firefox.join(0.1)
                 if not firefox.is_alive():
-                    logging.error("the browser exited before the debugger became reachable")
+                    logger.error("the browser exited before the debugger became reachable")
                     raise FirefoxFailed()
             except TimeoutError as e:
-                logging.error(e.args[0])
+                logger.error(e.args[0])
                 raise TimeoutError()
             except FileNotFoundError:
-                logging.error("could not launch 'firefox': No such file or directory (is it on PATH?)")
+                logger.error("could not launch 'firefox': No such file or directory (is it on PATH?)")
                 raise FirefoxFailed()
             except Exception as e:
-                logging.error(f"failed at launching firefox: {e}")
+                logger.error(f"failed at launching firefox: {e}")
                 raise FirefoxFailed()
             
         [observer.start() for observer in watchdogs]
@@ -255,6 +261,6 @@ if __name__ == "__main__":
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
-    log_numeric_level = getattr(logging, args.log)
-    logging.basicConfig(level=log_numeric_level)
+    log_numeric_level = getattr(logger, args.log)
+    logger.basicConfig(level=log_numeric_level)
     main(paths=args.path, clear=(not args.n))

@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 import argparse, argcomplete
-import logging
 import os
 import sys
 import shutil
 from run_firefox import set_pdeathsig
 from path import CWD, PROJECT_TEMPLATE_DIRECTORY
+from log import setConsoleLevel, setFileHandlers
+import logging
 
 import hot_reload
 
@@ -16,9 +17,9 @@ def handle_new(args):
 
 def handle_run(args):
     set_pdeathsig()
-    log_numeric_level = getattr(logging, args.log)
-    logging.basicConfig(level=log_numeric_level)
-    
+    log_numeric_level = logging.getLevelNamesMapping()[args.log]
+    setFileHandlers()
+    setConsoleLevel(log_numeric_level)
     return hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
 
 if __name__ == "__main__":
