@@ -1,0 +1,16 @@
+{
+    "author": "tad1",
+    "manifest_version": 2,
+    "version": "1.0",
+    "name": "foxctl-ext",
+    "description": "An extension for integrating firefox with webext/foxctl",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "foxctl-ext@local"
+        }
+    },
+    "background": {
+        "scripts": ["background.js"]
+    },
+    "permissions": ["http://127.0.0.1/*"]
+}
