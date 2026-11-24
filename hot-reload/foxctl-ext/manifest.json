@@ -10,7 +10,8 @@
         }
     },
     "background": {
-        "scripts": ["background.js"]
+        "scripts": ["background.js"],
+        "type": "module"
     },
     "permissions": ["http://127.0.0.1/*"]
 }
