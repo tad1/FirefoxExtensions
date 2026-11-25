@@ -14,6 +14,7 @@ import time
 from typing import IO, TextIO
 from path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE, BROWSER_LOG_FILE
 from identity import RUN_ID
+from inbox import get_run_info, is_instance_running
 
 _firefox_bin = "firefox"
 _default_user_js = """
@@ -59,34 +60,6 @@ def set_pdeathsig():
     libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
     if parent <= 1 or os.getppid() != parent:
         os._exit(0)
-
-# TODO: handle any path
-def is_instance_running() -> bool:
-    if not LOCK_FILE.exists():
-        return False
-
-    with LOCK_FILE.open() as lock_file:
-        try:
-            fcntl.flock(lock_file, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError: # process is running and locks the file
-            return True
-        
-        fcntl.flock(lock_file, fcntl.LOCK_UN)
-        return False
-
-def get_run_info() -> tuple[int, int]:
-    """Returns pid, port, run_id of a firefox instance running in cwd, returns None if not found
-
-    Returns:
-        tuple[int, int]: (pid, port, run_id)
-    """
-    
-    if is_instance_running() and RUN_FILE.exists():
-        with RUN_FILE.open("r") as f:
-            res = json.load(f)
-            return (res["pid"], res["port"])
-        
-    return None
 
 def get_free_tcp_port():
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

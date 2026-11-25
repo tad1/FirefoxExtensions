@@ -236,7 +236,7 @@ def main(paths=[os.getcwd()], clear=False) -> int:
         signal.signal(signal.SIGTERM, teardown)
         signal.signal(signal.SIGHUP, teardown)
         
-        websocket = RaisingThread(target=websocket_server, args=("127.0.0.1", websocket_port))
+        websocket = RaisingThread(target=websocket_server, args=("127.0.0.1", websocket_port), daemon=True)
         
         
         firefox.start()

@@ -1,27 +1,66 @@
 # this file is responsible for handling all extension complexity
 
 import json
+from websockets import InvalidHandshake
 from websockets.sync.client import connect
+from inbox import get_run_info
 from path import FOXCTL_EXTENSION_CONFIG
+from log import getLogger
+from exception import NoRunException, NoResponseWithinDeadline, ConnectionFailure
+
+logger = getLogger("ext", __name__)
+
+
 
 # TODO: add overload for dict type
 def send(msg: str):
-    with FOXCTL_EXTENSION_CONFIG.open() as config_file:
-        config = json.load(config_file)
+    info = get_run_info()
+    if info is None:
+        logger.error("no-run: no webext run found; make sure you `webext run` and are in the same directory")
+        raise NoRunException()
     
-    with connect(f"ws://{config['ip']}:{config['port']}") as websocket:
-        websocket.send("message") # note coupling
-        payload = {
-            "type": "ext_send", 
-            "extensionId": config['extensionId'], 
-            "message": msg
-        }
-        websocket.send(json.dumps(payload))
-        message = websocket.recv()
+    # huh, right here I get to see why there's so much time window bugs; like this is a good example:
+    #  this makes the code flat; and a bit more readable at the cost of security/safety.  
+    #  It is a potential way to crash; but "how exactly would you perform it?" is hard question.  
+    #  A crack is a crack, having them will eventually break the software.  
+    # I'm leaving this in a bad state because I like this comment.
+    if not FOXCTL_EXTENSION_CONFIG.exists():
+        raise NoRunException() 
+    # note, right here is a window for a bug/attack
+    with FOXCTL_EXTENSION_CONFIG.open() as config_file:
+        config = json.load(config_file) # note, covered but in a different place, which is a terrible choise
+    
+    try:
+        with connect(f"ws://{config['ip']}:{config['port']}") as websocket:
+            websocket.send("message") # note coupling
+            payload = {
+                "type": "ext_send", 
+                "extensionId": config['extensionId'], 
+                "message": msg
+            }
+            websocket.send(json.dumps(payload))
+            try:
+                message = websocket.recv(timeout=15) #15s, note coupling with the websock.py timeout
+            except TimeoutError:
+                logger.error("response timeout error")
+                raise NoResponseWithinDeadline
+    except (OSError, InvalidHandshake, TimeoutError) as e:
+        logger.error(f"connection failed: {e}")
+        raise ConnectionFailure()
+        
     res = json.loads(message)
     # todo: remove this coupling
     if res['type'] == "error":
-        # TODO: make proper error handling
-        raise RuntimeError
+        if 'code' in res:
+            # note, this is a just terrible code
+            match res['code']:
+                case 6:
+                    raise NoResponseWithinDeadline
+                case 9:
+                    raise RuntimeError(res['error'])
+        raise RuntimeError(res['error'])
     
+    if 'reply' in res:
+        return res['reply']
+    return None
     

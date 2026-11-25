@@ -49,10 +49,11 @@ async function extSend(request){
     let messeage = request['message'];
     try {
         let res = await browser.runtime.sendMessage(extensionId, messeage);
-        socket.send(JSON.stringify({"type":Result.COMPLETED})) // note coupling with websocket server - TODO add proper response type
+        // note, if `res` is undefined then `reply` field is ommited in serialized JSON
+        socket.send(JSON.stringify({"type":Result.COMPLETED, "reply":res}))
     } catch (error) {
         console.error(error)
-        socket.send(JSON.stringify({"type": Result.ERROR}))
+        socket.send(JSON.stringify({"type": Result.ERROR, "error": error.toString()}))
     }
 }
 connect(data['ip'], data['port'])

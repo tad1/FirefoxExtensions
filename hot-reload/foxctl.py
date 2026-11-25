@@ -13,6 +13,7 @@ from collections import Counter
 from run_firefox import get_run_info
 from log import getLogger
 from ext import send
+from exception import ConnectionFailure, NoRunException, NoResponseWithinDeadline
 
 logger = getLogger("run", __name__)
 
@@ -67,12 +68,36 @@ def receive(soc, wake_r: socket.socket, script_finished: threading.Event, connec
 
 EXT_SEND_EXIT_CODE = {
     "completed": 0,
-    "error": 1
+    "did not run": 3,
+    "connection failure": 4,
+    "connection closed": 5,
+    "no response within the deadline": 6,
+    "input error": 7,
+    "internal error": 8,
+    "refused": 9
+    
 }
 
 def ext_send(args) -> int:
-    send(args.message)
-    return EXT_SEND_EXIT_CODE["completed"]
+    try:
+        reply = send(args.message)
+        print(json.dumps({"reply":reply}))
+        return EXT_SEND_EXIT_CODE["completed"]
+    except NoRunException:
+        return EXT_SEND_EXIT_CODE["did not run"]
+    except json.decoder.JSONDecodeError as e:
+        logger.error(f"input-error: malformed JSON line: {e}")
+        return EXT_SEND_EXIT_CODE["input error"]
+    except NoResponseWithinDeadline:
+        return EXT_SEND_EXIT_CODE["no response within the deadline"]
+    except RuntimeError as e:
+        logger.error(f"refused: {e}")
+        return EXT_SEND_EXIT_CODE["refused"]
+    except ConnectionFailure:
+        return EXT_SEND_EXIT_CODE["connection failure"]
+    except Exception as e:
+        logger.error(f"runtime-error: {e}")
+        return EXT_SEND_EXIT_CODE["other runtime error"]
 
 
 RAW_EXIT_CODE = {
