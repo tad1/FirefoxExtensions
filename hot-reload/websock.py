@@ -29,6 +29,7 @@ def handle_message(websocket: ServerConnection):
     websocket.send(response)
     websocket.close()
 
+# TODO: reduce protocol to a single messeage; use 'type' field of something for dispatch
 dispatch_map = {
     "foxctl-ext": handle_foxctl_ext,
     "message": handle_message
@@ -41,7 +42,12 @@ def connection_dispatch(websocket: ServerConnection):
 
 def server(ip, port):
     with serve(connection_dispatch, ip, port) as server:
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("closing websocket server..")
+        except Exception as e:
+            raise e
 
 if __name__ == "__main__":
     server("localshot", 8765)

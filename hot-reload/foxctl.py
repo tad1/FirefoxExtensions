@@ -12,11 +12,10 @@ import sys
 from collections import Counter
 from run_firefox import get_run_info
 from log import getLogger
+from ext import send
 
 logger = getLogger("run", __name__)
 
-def run():
-    pass
 
 
 RECEIVER_EXIT_CODE = {
@@ -65,6 +64,17 @@ def receive(soc, wake_r: socket.socket, script_finished: threading.Event, connec
             elif processing_finished():
                 return RECEIVER_EXIT_CODE["completed"]
 
+
+EXT_SEND_EXIT_CODE = {
+    "completed": 0,
+    "error": 1
+}
+
+def ext_send(args) -> int:
+    send(args.message)
+    return EXT_SEND_EXIT_CODE["completed"]
+
+
 RAW_EXIT_CODE = {
     "completed": 0,
     "did not run": 3,
@@ -74,6 +84,7 @@ RAW_EXIT_CODE = {
     "input error": 7,
     "other runtime error": 8
 }
+    
 
 def raw(args) -> int:
     
@@ -160,7 +171,15 @@ if __name__ == "__main__":
         Specifies how long foxctl should wait after receiving EOF (useful when piping input)
 """)
     parser_raw.set_defaults(func=raw)
-
+    
+    parser_ext = command_subparser.add_parser('ext')
+    ext_subparser = parser_ext.add_subparsers()
+    parser_ext_send = ext_subparser.add_parser('send', help="""
+        Send message to the currently running extension (via webext-run), use `browser.runtime.onMessageExternal` to receive messages in extension.
+""")
+    parser_ext_send.add_argument("message", type=str)
+    parser_ext_send.set_defaults(func=ext_send)
+    
     command_subparser.default
 
     # TODO: add an ability to run scripts (good for testing, for now piping work good enough)    
