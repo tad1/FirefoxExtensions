@@ -29,6 +29,10 @@ function connect(ip, port){
         let fn = dispatchMap.get(type)
         await fn(request)
     }
+
+    socket.onclose = (e) =>{
+        console.log("connection closed ",e.reason)
+    }
 }
 
 async function pong(request){
@@ -36,9 +40,12 @@ async function pong(request){
 } 
 
 async function extSend(request){
-    let extensionId = request['extensionId'];
+    console.log("received request", request)
+    let extensionId = request['extensionId'] || data['extensionId'];
     let messeage = request['message'];
+    
     let res = await browser.runtime.sendMessage(extensionId, messeage);
-    socket.send("finished")
+    console.log("request done")
+    socket.send("done") // note coupling with websocket server - TODO add proper response type
 }
 connect(data['ip'], data['port'])

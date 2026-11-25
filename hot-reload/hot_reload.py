@@ -7,11 +7,12 @@ import time
 
 from threading import Thread
 from run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
-from path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, CWD, setup_dot_foxctl_dir
+from path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, FOXCTL_EXTENSION_CONFIG, FOXCTL_EXTENSION_DIRECTORY, CWD, setup_dot_foxctl_dir
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
+from websock import server as websocket_server
 import signal
 import sys
 from log import getLogger
@@ -186,7 +187,19 @@ def main(paths=[os.getcwd()], clear=False) -> int:
     try:
         setup_dot_foxctl_dir()
         port = get_free_tcp_port()
-        addonController = FirefoxAddonsController(port, paths=paths)
+        
+        websocket_port = get_free_tcp_port()
+        # TODO: get first extension path, and retrieve the id
+        websocket_config = {
+            "extensionId": "todo",
+            "ip": "127.0.0.1",
+            "port": websocket_port
+        }
+        with open(FOXCTL_EXTENSION_CONFIG, "w") as config_file:
+            json.dump(websocket_config, config_file)
+        
+        
+        addonController = FirefoxAddonsController(port, paths=paths+[FOXCTL_EXTENSION_DIRECTORY])
 
         watchdogs : list[Observer] = []
         for path in paths:
@@ -214,8 +227,11 @@ def main(paths=[os.getcwd()], clear=False) -> int:
         signal.signal(signal.SIGTERM, teardown)
         signal.signal(signal.SIGHUP, teardown)
         
+        websocket = RaisingThread(target=websocket_server, args=("127.0.0.1", websocket_port))
+        
         
         firefox.start()
+        websocket.start() # TODO: handle cleanup
         while not addonController.try_init():
             try:
                 firefox.join(0.1)
