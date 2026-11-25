@@ -7,32 +7,31 @@ from websockets import ServerConnection
 from threading import Event, Lock
 import queue
 
-command_queue = queue.Queue()
-command_finished = Event()
-command_lock = Lock()
+message_queue = queue.Queue()
+response_queue = queue.Queue()
+message_lock = Lock()
 
 def handle_foxctl_ext(websocket: ServerConnection):
     while True:
-        message = command_queue.get()
+        message = message_queue.get()
         websocket.send(message)
         response = next(iter(websocket)) # note, coupling with background script
-        command_finished.set()
+        response_queue.put(response)
 
-def handle_command(websocket: ServerConnection):
+def handle_message(websocket: ServerConnection):
     # todo: add timeout
     # https://websockets.readthedocs.io/en/10.3/howto/faq.html#how-do-i-set-a-timeout-on-recv
     message = next(iter(websocket))
-    with command_lock:
+    with message_lock:
         # note, this is probably too much of synchronization; but it is the simplest solution for current use case (to force sync execution)
-        command_finished.clear()
-        command_queue.put(message)
-        command_finished.wait()
-    websocket.send("done")  # note, awful coupling with API
+        message_queue.put(message)
+        response = response_queue.get()
+    websocket.send(response)
     websocket.close()
 
 dispatch_map = {
     "foxctl-ext": handle_foxctl_ext,
-    "command": handle_command
+    "message": handle_message
 }
 
 def connection_dispatch(websocket: ServerConnection):

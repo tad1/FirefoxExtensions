@@ -5,6 +5,7 @@ import os
 import socket
 import time
 
+from pathlib import Path
 from threading import Thread
 from run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
 from path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, FOXCTL_EXTENSION_CONFIG, FOXCTL_EXTENSION_DIRECTORY, CWD, setup_dot_foxctl_dir
@@ -182,6 +183,13 @@ class RaisingThread(Thread):
     if self._exc:
       raise self._exc
 
+# TODO: move to more suitable place
+def get_extension_id(path):
+    with open(Path(path) / "manifest.json") as manifest_file:
+        manifest = json.load(manifest_file)
+    # note, works only for firefox and that's fine
+    return manifest["browser_specific_settings"]["gecko"]["id"]
+    
 
 def main(paths=[os.getcwd()], clear=False) -> int:
     try:
@@ -189,9 +197,10 @@ def main(paths=[os.getcwd()], clear=False) -> int:
         port = get_free_tcp_port()
         
         websocket_port = get_free_tcp_port()
+        extension_id = get_extension_id(paths[0])
         # TODO: get first extension path, and retrieve the id
         websocket_config = {
-            "extensionId": "todo",
+            "extensionId": extension_id,
             "ip": "127.0.0.1",
             "port": websocket_port
         }

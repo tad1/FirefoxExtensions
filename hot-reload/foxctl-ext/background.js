@@ -39,13 +39,20 @@ async function pong(request){
     socket.send("pong")
 } 
 
+const Result = Object.freeze({
+    COMPLETED: "completed",
+    ERROR: "error",
+})
+
 async function extSend(request){
-    console.log("received request", request)
     let extensionId = request['extensionId'] || data['extensionId'];
     let messeage = request['message'];
-    
-    let res = await browser.runtime.sendMessage(extensionId, messeage);
-    console.log("request done")
-    socket.send("done") // note coupling with websocket server - TODO add proper response type
+    try {
+        let res = await browser.runtime.sendMessage(extensionId, messeage);
+        socket.send(JSON.stringify({"type":Result.COMPLETED})) // note coupling with websocket server - TODO add proper response type
+    } catch (error) {
+        console.error(error)
+        socket.send(JSON.stringify({"type": Result.ERROR}))
+    }
 }
 connect(data['ip'], data['port'])
