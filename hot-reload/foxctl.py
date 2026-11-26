@@ -12,7 +12,7 @@ import sys
 from collections import Counter
 from run_firefox import get_run_info
 from log import getLogger
-from ext import send, list
+from ext import send, list, reload
 from exception import ConnectionFailure, NoRunException, NoResponseWithinDeadline
 
 logger = getLogger("run", __name__)
@@ -109,6 +109,14 @@ def ext_list(args) -> int:
     except Exception as e:
         logger.error(f"runtime-error: {e}")
         return EXT_LIST_EXIT_CODE["other runtime error"]
+
+def ext_reload(args) -> int:
+    try:
+        reload(args.extension_id)
+        return EXT_SEND_EXIT_CODE["completed"]
+    except Exception as e:
+        logger.error(f"runtime-error: {e}")
+        return EXT_SEND_EXIT_CODE["other runtime error"]
 
 RAW_EXIT_CODE = {
     "completed": 0,
@@ -221,6 +229,12 @@ if __name__ == "__main__":
 """)
     parser_ext_list.set_defaults(func=ext_list)
     
+    parser_ext_reload = ext_subparser.add_parser("reload", help="""
+        reloads current or specified extension
+""")
+    parser_ext_reload.add_argument("--extension-id", type=str, required=False)
+    parser_ext_reload.set_defaults(func=ext_reload)
+
     command_subparser.default
 
     # TODO: add an ability to run scripts (good for testing, for now piping work good enough)    
