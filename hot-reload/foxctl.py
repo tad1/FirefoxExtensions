@@ -80,7 +80,7 @@ EXT_SEND_EXIT_CODE = {
 
 def ext_send(args) -> int:
     try:
-        reply = send(args.message)
+        reply = send(args.message, args.extension_id)
         print(json.dumps({"reply":reply}))
         return EXT_SEND_EXIT_CODE["completed"]
     except NoRunException:
@@ -202,6 +202,7 @@ if __name__ == "__main__":
     parser_ext_send = ext_subparser.add_parser('send', help="""
         Send message to the currently running extension (via webext-run), use `browser.runtime.onMessageExternal` to receive messages in extension.
 """)
+    parser_ext_send.add_argument("--extension-id", type=str, required=False)
     parser_ext_send.add_argument("message", type=str)
     parser_ext_send.set_defaults(func=ext_send)
     

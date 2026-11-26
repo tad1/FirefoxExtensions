@@ -13,7 +13,7 @@ logger = getLogger("ext", __name__)
 
 
 # TODO: add overload for dict type
-def send(msg: str):
+def send(msg: str, extension_id: str = None):
     info = get_run_info()
     if info is None:
         logger.error("no-run: no webext run found; make sure you `webext run` and are in the same directory")
@@ -35,7 +35,7 @@ def send(msg: str):
             websocket.send("message") # note coupling
             payload = {
                 "type": "ext_send", 
-                "extensionId": config['extensionId'], 
+                "extensionId": extension_id or config['extensionId'], 
                 "message": msg
             }
             websocket.send(json.dumps(payload))
