@@ -12,7 +12,7 @@ import sys
 from collections import Counter
 from run_firefox import get_run_info
 from log import getLogger
-from ext import send
+from ext import send, list
 from exception import ConnectionFailure, NoRunException, NoResponseWithinDeadline
 
 logger = getLogger("run", __name__)
@@ -99,6 +99,16 @@ def ext_send(args) -> int:
         logger.error(f"runtime-error: {e}")
         return EXT_SEND_EXIT_CODE["other runtime error"]
 
+EXT_LIST_EXIT_CODE = EXT_SEND_EXIT_CODE
+
+def ext_list(args) -> int:
+    try:
+        result = list()
+        print(json.dumps({"extensions": result}))
+        return EXT_SEND_EXIT_CODE["completed"]
+    except Exception as e:
+        logger.error(f"runtime-error: {e}")
+        return EXT_LIST_EXIT_CODE["other runtime error"]
 
 RAW_EXIT_CODE = {
     "completed": 0,
@@ -205,6 +215,11 @@ if __name__ == "__main__":
     parser_ext_send.add_argument("--extension-id", type=str, required=False)
     parser_ext_send.add_argument("message", type=str)
     parser_ext_send.set_defaults(func=ext_send)
+    
+    parser_ext_list = ext_subparser.add_parser("list", help="""
+        Return a JSON list of extension info
+""")
+    parser_ext_list.set_defaults(func=ext_list)
     
     command_subparser.default
 

@@ -1,12 +1,16 @@
 # this file is responsible for handling all extension complexity
 
 import json
+from pathlib import Path
 from websockets import InvalidHandshake
 from websockets.sync.client import connect
 from inbox import get_run_info
 from path import FOXCTL_EXTENSION_CONFIG
 from log import getLogger
+from rdp_com import rcvMsg, sendMsg
+from socket import socket
 from exception import NoRunException, NoResponseWithinDeadline, ConnectionFailure
+from typing import TypedDict
 
 logger = getLogger("ext", __name__)
 
@@ -63,4 +67,46 @@ def send(msg: str, extension_id: str = None):
     if 'reply' in res:
         return res['reply']
     return None
+
+class ExtensionInfo(TypedDict):
+    id: str
+    name: str
+    path: str
+    temporary: bool
+    persistent_background: bool
+    version: str
+    warnings: list[str]
+
+def list() -> list[ExtensionInfo]:
+    res = []
+    _, port = get_run_info()
+    soc = socket()
+    soc.connect(("127.0.0.1", port))
+    rcvMsg(soc) # skip greeting
+    sendMsg(soc, '{"to":"root","type":"listAddons"}')
+    reply = json.loads(rcvMsg(soc))
+    for addon in reply["addons"]:
+        addon: dict = addon
+        version = None
+
+        url = addon["manifestURL"]
+        if url is None:
+             continue
+
+        manifest_path = Path(url)
+        if manifest_path.exists():
+            with manifest_path.open() as file:
+                manifest = json.load(file)
+            version = manifest["version"]
+        
+        res.append({
+            "id": addon["id"],
+            "name": addon["name"],
+            "path": addon.get("path"),
+            "temporary": addon["temporarilyInstalled"],
+            "persistent_background": addon.get("persistentBackgroundScript"),
+            "version": version,
+            "warnings": addon["warnings"],
+        })
     
+    return res
