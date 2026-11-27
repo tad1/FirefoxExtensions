@@ -53,7 +53,7 @@ async function extSend(request){
         socket.send(JSON.stringify({"type":Result.COMPLETED, "reply":res}))
     } catch (error) {
         console.error(error)
-        socket.send(JSON.stringify({"type": Result.ERROR, "error": error.toString()}))
+        socket.send(JSON.stringify({"type": Result.ERROR, "error": `${extensionId}: ${error.toString()}`}))
     }
 }
 connect(data['ip'], data['port'])

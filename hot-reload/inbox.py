@@ -19,10 +19,10 @@ def is_instance_running() -> bool:
         return False
 
 def get_run_info() -> tuple[int, int]:
-    """Returns pid, port, run_id of a firefox instance running in cwd, returns None if not found
+    """Returns pid, port of a firefox instance running in cwd, returns None if not found
 
     Returns:
-        tuple[int, int]: (pid, port, run_id)
+        tuple[int, int]: (pid, port)
     """
     
     if is_instance_running() and RUN_FILE.exists():

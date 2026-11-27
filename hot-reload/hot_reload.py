@@ -14,6 +14,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
 from websock import server as websocket_server
+from exception import InputError
 import signal
 import sys
 from log import getLogger
@@ -185,7 +186,11 @@ class RaisingThread(Thread):
 
 # TODO: move to more suitable place
 def get_extension_id(path):
-    with open(Path(path) / "manifest.json") as manifest_file:
+    manifest_path = Path(path) / "manifest.json"
+    if not manifest_path.exists():
+        logger.error(f"no `manifest.json` found in {path}")
+        raise InputError()
+    with manifest_path.open() as manifest_file:
         manifest = json.load(manifest_file)
     # note, works only for firefox and that's fine
     return manifest["browser_specific_settings"]["gecko"]["id"]
@@ -270,6 +275,8 @@ def main(paths=[os.getcwd()], clear=False) -> int:
         print("finished!")
     except LockFailed:
         return RUN_EXIT_CODES['another run already active']
+    except InputError:
+        return RUN_EXIT_CODES["addon install failed"]
     except AddonInstallFailed:
         return RUN_EXIT_CODES['addon install failed']
     except FirefoxFailed:

@@ -13,7 +13,7 @@ from collections import Counter
 from run_firefox import get_run_info
 from log import getLogger
 from ext import send, list, reload
-from exception import ConnectionFailure, NoRunException, NoResponseWithinDeadline
+from exception import ConnectionFailure, InputError, NoRunException, NoResponseWithinDeadline
 
 logger = getLogger("run", __name__)
 
@@ -97,7 +97,7 @@ def ext_send(args) -> int:
         return EXT_SEND_EXIT_CODE["connection failure"]
     except Exception as e:
         logger.error(f"runtime-error: {e}")
-        return EXT_SEND_EXIT_CODE["other runtime error"]
+        return EXT_SEND_EXIT_CODE["refused"]
 
 EXT_LIST_EXIT_CODE = EXT_SEND_EXIT_CODE
 
@@ -112,11 +112,23 @@ def ext_list(args) -> int:
 
 def ext_reload(args) -> int:
     try:
-        reload(args.extension_id)
+        
+        res = reload(args.extension_id)
+        print(json.dumps({"reloaded": res}))
         return EXT_SEND_EXIT_CODE["completed"]
+    except NoRunException:
+        return EXT_SEND_EXIT_CODE["did not run"]
+    except (ConnectionFailure, ConnectionError):
+        return EXT_SEND_EXIT_CODE["connection failure"]
+    except ConnectionAbortedError:
+        return EXT_SEND_EXIT_CODE["connection closed"]
+    except InputError:
+        return EXT_SEND_EXIT_CODE["input error"]
+    except TimeoutError:
+        return EXT_SEND_EXIT_CODE["no response within the deadline"]
     except Exception as e:
         logger.error(f"runtime-error: {e}")
-        return EXT_SEND_EXIT_CODE["other runtime error"]
+        return EXT_SEND_EXIT_CODE["internal error"]
 
 RAW_EXIT_CODE = {
     "completed": 0,
