@@ -2,7 +2,7 @@
 import argparse
 import argcomplete
 from sys import stdin, stderr
-from rdp_com import sendMsg, rcvMsg
+from .rdp_com import sendMsg, rcvMsg
 import socket
 import threading
 import select
@@ -10,10 +10,10 @@ import os
 import json
 import sys
 from collections import Counter
-from run_firefox import get_run_info
-from log import getLogger
-from ext import send, list, reload
-from exception import ConnectionFailure, InputError, NoRunException, NoResponseWithinDeadline
+from .run_firefox import get_run_info
+from .log import getLogger
+from .ext import send, list, reload
+from .exception import ConnectionFailure, InputError, NoRunException, NoResponseWithinDeadline
 
 logger = getLogger("run", __name__)
 
@@ -214,8 +214,8 @@ def raw(args) -> int:
         return RAW_EXIT_CODE["fences unanswered"]
 
     return RAW_EXIT_CODE["completed"]
-    
-if __name__ == "__main__":
+
+def main():
     parser = argparse.ArgumentParser()
     command_subparser = parser.add_subparsers(dest='command', required=False)
     parser_raw = command_subparser.add_parser('raw')
@@ -259,3 +259,6 @@ if __name__ == "__main__":
         sys.exit(parser_raw(args))
     else:
         sys.exit(args.func(args))
+
+if __name__ == "__main__":
+    main()

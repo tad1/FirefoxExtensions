@@ -8,7 +8,7 @@ import socket
 import time    
 import socketserver
 import json
-from log import getLogger
+from .log import getLogger
 
 run_logger = getLogger("run", __name__)
 rdp_logger = getLogger("rdp", __name__)

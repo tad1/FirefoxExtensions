@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from identity import RUN_ID
+from .identity import RUN_ID
 import shutil
 # .
 # ├── firefox-hot-reload-profile
@@ -56,7 +56,7 @@ BROWSER_LOG_FILE = CURRENT_LOG_DIRECTORY / "browser.log"
 RDP_LOG_FILE = CURRENT_LOG_DIRECTORY / "rdp.log" 
 
 def setup_dot_foxctl_dir():
-    from log import getLogger
+    from .log import getLogger
     logger = getLogger('run', __name__)
     
     FOXCTL_DIRECTORY.mkdir(parents=True, exist_ok=True)

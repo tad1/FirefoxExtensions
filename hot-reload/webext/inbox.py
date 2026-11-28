@@ -2,7 +2,7 @@
 import fcntl
 import json
 
-from path import LOCK_FILE, RUN_FILE
+from .path import LOCK_FILE, RUN_FILE
 
 # TODO: handle any path
 def is_instance_running() -> bool:

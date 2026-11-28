@@ -7,17 +7,17 @@ import time
 
 from pathlib import Path
 from threading import Thread
-from run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
-from path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, FOXCTL_EXTENSION_CONFIG, FOXCTL_EXTENSION_DIRECTORY, CWD, setup_dot_foxctl_dir
+from .run_firefox import run_firefox, get_free_tcp_port, RUN_FILE, get_run_info, LOCK_FILE, is_instance_running
+from .path import PROFILE_DIRECTORY, FOXCTL_DIRECTORY, FOXCTL_EXTENSION_CONFIG, FOXCTL_EXTENSION_DIRECTORY, CWD, setup_dot_foxctl_dir
 from typing import Iterable, NamedTuple
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
-from rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
-from websock import server as websocket_server
-from exception import InputError
+from .rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
+from .websock import server as websocket_server
+from .exception import InputError
 import signal
 import sys
-from log import getLogger
+from .log import getLogger
 
 logger = getLogger("run", __name__)
 

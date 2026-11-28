@@ -1,4 +1,4 @@
-from path import RUN_LOG_FILE, RDP_LOG_FILE
+from .path import RUN_LOG_FILE, RDP_LOG_FILE
 import logging
 from typing import Literal
 

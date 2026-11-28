@@ -12,9 +12,9 @@ import json
 import fcntl
 import time
 from typing import IO, TextIO
-from path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE, BROWSER_LOG_FILE
-from identity import RUN_ID
-from inbox import get_run_info, is_instance_running
+from .path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE, BROWSER_LOG_FILE
+from .identity import RUN_ID
+from .inbox import get_run_info, is_instance_running
 
 _firefox_bin = "firefox"
 _default_user_js = """

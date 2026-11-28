@@ -1,0 +1,16 @@
+[build-system]
+requires = ["flit_core >=3.11,<5"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "webext"
+description = "CLI tools and python library for firefox web extension development"
+version = "1.0"
+authors = [{name = "tad1", email = "dev@tad1.dev"}]
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+webext = "webext.webext:main"
+foxctl = "webext.foxctl:main"

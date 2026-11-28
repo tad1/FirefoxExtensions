@@ -3,12 +3,12 @@ import argparse, argcomplete
 import os
 import sys
 import shutil
-from run_firefox import set_pdeathsig
-from path import CWD, PROJECT_TEMPLATE_DIRECTORY
-from log import setConsoleLevel, setFileHandlers
+from .run_firefox import set_pdeathsig
+from .path import CWD, PROJECT_TEMPLATE_DIRECTORY
+from .log import setConsoleLevel, setFileHandlers
 import logging
 
-import hot_reload
+from . import hot_reload
 
 def handle_new(args):
     dst = CWD / args.name
@@ -22,7 +22,7 @@ def handle_run(args):
     setConsoleLevel(log_numeric_level)
     return hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser()
     
     command_subparser = parser.add_subparsers(dest='command', required=False)
@@ -48,3 +48,7 @@ if __name__ == "__main__":
         sys.exit(handle_run(args))
     else:
         sys.exit(args.func(args))
+        
+
+if __name__ == "__main__":
+    main()

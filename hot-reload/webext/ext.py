@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 from websockets import InvalidHandshake
 from websockets.sync.client import connect
-from inbox import get_run_info
-from path import FOXCTL_EXTENSION_CONFIG
-from log import getLogger
-from rdp_com import rcvMsg, sendMsg
+from .inbox import get_run_info
+from .path import FOXCTL_EXTENSION_CONFIG
+from .log import getLogger
+from .rdp_com import rcvMsg, sendMsg
 from socket import socket
-from exception import NoRunException, NoResponseWithinDeadline, ConnectionFailure, InputError
+from .exception import NoRunException, NoResponseWithinDeadline, ConnectionFailure, InputError
 from typing import TypedDict
 from urllib.parse import unquote, urlparse
 
