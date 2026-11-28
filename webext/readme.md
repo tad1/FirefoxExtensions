@@ -20,7 +20,7 @@ myextension
 
 `foxctl` allows you to interact with browser.  This is what it can do:
 - `foxctl raw` is REPL for Firefox RDP.
-- `foxctl ext send <MESSAGE>` sends message to extension.
+- `foxctl ext send <MESSAGE>` sends message to extension (see [example](https://github.com/tad1/FirefoxExtensions/tree/master/hot-reload/examples/ext_send)).
 - `foxctl ext reload` explicitly reloads extension.
 - `foxctl ext list` return JSON info about installed temporary addons
 
@@ -28,6 +28,8 @@ myextension
 
 ## Limitations
 
+- tested only on Firefox 156
+- `webext run <PATH>` requires absolute paths
 - no support for custom `user.js` you either need to edit code, or use `--preserve-profile`
 - not good enough API
 
