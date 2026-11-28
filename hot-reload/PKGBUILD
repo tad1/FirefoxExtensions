@@ -1,0 +1,28 @@
+# Maintainer: tad1 <aur@tad1.dev>
+
+pkgname=python-webext
+_name=${pkgname#python-}
+pkgrel=5
+pkgver=1.0
+pkgdesc='CLI tools and python library for firefox web extension development'
+url=''
+license=()
+makedepends=('python-flit-core')
+depends=('firefox')
+arch=(any)
+source=(
+    "git+file://$(cd ..; pwd)"
+)
+sha256sums=('SKIP')
+
+
+
+build() {
+    cd $_name-$pkgver
+    python -m build --wheel --no-isolation
+}
+
+package() {
+    cd $_name-$pkgver
+    python -m installer --destdir="$pkgdir" dist/*.whl
+}
