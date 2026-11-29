@@ -7,22 +7,22 @@ pkgver=1.0
 pkgdesc='CLI tools and python library for firefox web extension development'
 url=''
 license=()
-makedepends=('python-flit-core')
-depends=('firefox')
+makedepends=('python-flit-core' 'python-build' 'python-installer' 'python-wheel')
+depends=('firefox' 'python-argcomplete' 'python-watchdog' 'python-websockets')
 arch=(any)
 source=(
-    "git+file://$(cd ..; pwd)"
+    "git+https://github.com/tad1/FirefoxExtensions"
 )
 sha256sums=('SKIP')
 
 
 
 build() {
-    cd $_name-$pkgver
+    cd FirefoxExtensions/webext
     python -m build --wheel --no-isolation
 }
 
 package() {
-    cd $_name-$pkgver
+    cd FirefoxExtensions/webext
     python -m installer --destdir="$pkgdir" dist/*.whl
 }
