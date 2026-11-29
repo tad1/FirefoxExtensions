@@ -17,10 +17,12 @@ from which `webext run` was started.
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as
 described in RFC 2119.
 
-Implementation map: `webext.py` (entry point), `hot_reload.py` (watch, install,
-reload), `run_firefox.py` (launch, profile, lock), `foxctl.py` (client CLI),
-`ext.py` (extension operations), `websock.py` (bridge server), `path.py` (layout),
-`log.py` (`--log` and log routing). The launcher resolves the Firefox binary by the
+Both commands are console scripts of one installed package, `webext`. Implementation
+map, inside `webext/`: `webext.py` (entry point), `hot_reload.py` (watch, install,
+reload), `run_firefox.py` (launch, profile, lock), `foxctl.py` (client CLI), `ext.py`
+(extension operations), `websock.py` (bridge server), `path.py` (layout), `log.py`
+(`--log` and log routing), `inbox.py` (run discovery). `project-template/` and
+`foxctl-ext/` ship as package data. The launcher resolves the Firefox binary by the
 fixed name `firefox`; substitution requires editing that constant.
 
 ## 2. Terminology
@@ -123,8 +125,21 @@ Parallel independent runs require distinct directories.
 
 ### 5.4 Preferences
 
-A `user.js` present in the run directory is appended to the generated profile's
-preferences. This is the supported mechanism for setting run-specific prefs.
+A `user.js` in the run directory is **not** read. The generated profile's own
+`user.js` holds the defaults (remote debugging enabled, connection prompt disabled,
+blank start page, console routed to stdout) and is regenerated on every run that
+does not preserve the profile.
+
+To set preferences:
+
+1. start a run with `--preserve-profile`, which keeps the profile and leaves its
+   `user.js` untouched;
+2. stop the run, edit `firefox-hot-reload-profile/user.js` in the run directory;
+3. start every subsequent run for that extension with `--preserve-profile`.
+
+Rationale for the caveat: without the flag the profile directory is deleted at the
+start of each run, so edits to it cannot survive. There is no interface for
+supplying additional prefs besides the profile file.
 
 ### 5.5 Reload triggering
 
@@ -267,7 +282,7 @@ extension-to-extension messaging.
 | field | source |
 |---|---|
 | `id`, `name` | addon descriptor |
-| `path` | the extension's `file://` URL, percent-decoded, trailing separator retained |
+| `path` | the extension's source directory as a filesystem path, trailing separator retained |
 | `temporary`, `persistent_background`, `warnings` | addon descriptor |
 | `version`, `manifest_version` | `<path>/manifest.json`, `null` when the file is unreadable |
 
@@ -378,10 +393,11 @@ with asynchronous packets, so a request's answer is identified by its `from` fie
 echo '{"to":"root","type":"getRoot"}' | foxctl raw
 ```
 
-`scripts/rdp.py` is a higher-level client for interactive use: `tabs`, `eval`,
-`chrome`, `pref`, `addons`, `nav`, `shot`, `rules`, `frames`, `processes`, `title`,
-`firstlink`, `type`, `setpw`. It takes an explicit `--port`; the port is recorded in
-`.foxctl/run.json`.
+A higher-level client for interactive use ships in the development checkout as
+`scripts/rdp.py` — it is not part of the installed package. Its verbs are `tabs`,
+`eval`, `chrome`, `pref`, `addons`, `nav`, `shot`, `rules`, `frames`, `processes`,
+`title`, `firstlink`, `type`, `setpw`. It takes an explicit `--port`; the port is
+recorded in `.foxctl/run.json`.
 
 Constraints on this interface:
 
@@ -436,6 +452,7 @@ The properties in §5 through §8 are covered by the suites in
 | `OSError: Read-only file system`, then a connect loop | The run directory is not writable, so the profile cannot be created. |
 | large volumes of `dconf-CRITICAL` / `nsSigHandlers` on stderr | Firefox cannot write `$XDG_RUNTIME_DIR`. Cosmetic under a sandbox. |
 | extension loaded, no console output | Check `run.log` for the install line; `browser.log` receives the browser's stdout, which is routed by `devtools.console.stdout.content`, set by the generated profile. |
+| prefs from a `user.js` in the run directory have no effect | That file is not read (§5.4). Use `--preserve-profile` and edit the profile's own `user.js`. |
 | `ext send` exits 9 | Nothing is listening on that id, or the id is wrong. The message names the id (§8.4). |
 | `ext send` exits 6 | No answer within 10 s; a listener is awaiting something that never settles. |
 | `ext list` empty | No temporary extension was installed, or the command ran in a different directory. |

@@ -4,10 +4,12 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "webext"
+dependencies = ["watchdog", "argcomplete", "websockets"]
 description = "CLI tools and python library for firefox web extension development"
 version = "1.0"
 authors = [{name = "tad1", email = "dev@tad1.dev"}]
 license = "MIT"
+readme = "readme.md"
 license-files = ["LICENSE"]
 classifiers = ["Private :: Do Not Upload"]
 
