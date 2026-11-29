@@ -16,10 +16,10 @@ myextension
 
 `webext run` launches a customized Firefox for development: it hot-reloads extension, supports debugging tools, and allows sending messages to your extension.  Allows launching more than one temporary addon.
 
-`webext run` creates a temporary extension `foxctl-ext` an additional context `myextension/.foxctl` for Python scripts and `foxctl` tool.
+`webext run` creates a temporary extension `foxctl-ext` and an additional context `myextension/.foxctl` for Python scripts and `foxctl` tool.
 
 `foxctl` allows you to interact with browser.  This is what it can do:
-- `foxctl raw` is REPL for Firefox RDP.
+- `foxctl raw` is REPL for Firefox RDP ([Remote Debugging Protocol](https://firefox-source-docs.mozilla.org/devtools/backend/protocol.html)).
 - `foxctl ext send <MESSAGE>` sends message to extension (see [example](https://github.com/tad1/FirefoxExtensions/tree/master/hot-reload/examples/ext_send)).
 - `foxctl ext reload` explicitly reloads extension.
 - `foxctl ext list` return JSON info about installed temporary addons
@@ -56,4 +56,4 @@ cd FirefoxExtensions/webext
 Everything except `SKILL.md` is handmade.  In this project I've explored the reversed roles. And I enjoyed it.
 > me: "Ok, we are going to make redesign of webext and firefox interface for agents.  And from now the user - agent roles are reversed.  I'm the agent you are the user."
 
-The goal for DeepSeek was to make `SKILL.md` for extension development and demand functionalities that would be useful for agents.  DeepSeek was a client, I was a developer. <small style="opacity:0.7">There's more to that, but I'm unable to summarize it in two sentences.</small>.  So, yes I basically enslaved myself to AI.
+The goal for DeepSeek was to make `SKILL.md` for extension development and demand functionalities that would be useful for agents.  DeepSeek was a client, I was a developer. <small style="opacity:0.7">There's more to that, but I'm unable to summarize it in two sentences.</small>  So, yes I basically enslaved myself to AI.
