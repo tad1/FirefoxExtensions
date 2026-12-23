@@ -14,6 +14,7 @@ import time
 from typing import IO, TextIO
 from .path import USER_SETTINGS_FILE, FOXCTL_DIRECTORY, PROFILE_DIRECTORY, RUN_FILE, LOCK_FILE, BROWSER_LOG_FILE
 from .identity import RUN_ID
+from .defaults import WINDOW_NAME
 from .inbox import get_run_info, is_instance_running
 
 _firefox_bin = "firefox"
@@ -89,7 +90,7 @@ def tee_stream(stream: IO[bytes], sinks: list[TextIO|TextIOWrapper]):
             sink.flush()
 
 
-def run_firefox(debugger_port, clear=True):
+def run_firefox(debugger_port, clear=True, window_name=WINDOW_NAME):
     print("spawned the worker!")
     
     set_dotdir()
@@ -115,8 +116,15 @@ def run_firefox(debugger_port, clear=True):
                         pass
             
             with BROWSER_LOG_FILE.open('a') as browser_log_file:
-                    
-                proc = subprocess.Popen([_firefox_bin, "-profile", PROFILE_DIRECTORY.resolve(), "--foreground", "--no-remote",  "--start-debugger-server", f"{debugger_port}"], preexec_fn=set_pdeathsig, stdout=subprocess.PIPE, stderr=browser_log_file)
+                args = [_firefox_bin, 
+                        "-profile", PROFILE_DIRECTORY.resolve(), 
+                        "--foreground", # this does nothing 
+                        "--no-remote",  # force to run in a new window
+                        "--start-debugger-server", f"{debugger_port}",
+                        "--name", f"{window_name}",
+                        "--class", f"{window_name}" # GDK?
+                        ]
+                proc = subprocess.Popen(args, preexec_fn=set_pdeathsig, stdout=subprocess.PIPE, stderr=browser_log_file)
                 threading.Thread(target=tee_stream, args=(proc.stdout, [browser_log_file, sys.stdout]),daemon=True).start() 
                 DEBUGGER_TIMEOUT = 20#s
                 is_ok = wait_for_debugger(debugger_port, timeout=DEBUGGER_TIMEOUT)

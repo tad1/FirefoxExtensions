@@ -1,3 +1,8 @@
+---
+name: webext
+description: Develop, hot-reload and drive Firefox WebExtensions with the webext tool and its foxctl client - launching Firefox against a throwaway profile, reloading the temporary addon on file changes, and querying the running browser (raw remote-debugger requests, extension messaging via runtime.onMessageExternal, reloads). Use when building, testing, iterating on, or debugging a Firefox extension.
+---
+
 # webext / foxctl — Firefox WebExtension development interface
 
 ## 1. Scope
@@ -26,7 +31,7 @@ reload), `run_firefox.py` (launch, profile, lock), `foxctl.py` (client CLI), `ex
 fixed name `firefox`; substitution requires editing that constant.
 
 ## 2. Terminology
-un directory | the working directory in whic
+
 | term | definition |
 |---|---|
 | run | one `webext run` invocation and the Firefox instance it controls |
@@ -71,6 +76,7 @@ modified file: /abs/path/to/my-ext/src/background.js
 | `webext run --log INFO` | additionally log connections, installs, reloads and watcher events |
 | `webext run --log DEBUG` | additionally log received packets; high volume |
 | `webext run --preserve-profile` | preserve and reuse the profile instead of discarding it |
+| `webext run --window-name NAME` | set the Firefox window class to `NAME` (default `webext-firefox`); for window-manager rules |
 | `webext new NAME` | copy `project-template/` to `./NAME` |
 
 ### 4.2 `foxctl`
@@ -170,6 +176,23 @@ The profile directory is removed at the end of a normal run unless
 A run that is killed leaves the profile directory and its last log directory in
 place. Removal is guaranteed at the next invocation of `webext run` in the same
 directory, not at the time of failure.
+
+### 5.8 Window class and focus
+
+`webext run --window-name NAME` sets the window class of the Firefox window by
+passing `--name NAME` and `--class NAME` to the browser. The default is
+`webext-firefox`.
+
+The window class is the hook for window-manager rules: place the window on a
+dedicated workspace or monitor, prevent focus stealing, or exclude it from task
+switching. `webext` does not implement focus policy itself. Firefox's
+`--foreground` is not a recognised flag and has no effect on focus, so focus
+behaviour MUST be configured in the window manager, matched by this class name.
+
+Example: on KDE Plasma, start the run with `--window-name webext-agent` and add
+window rules matching `webext-agent` to place the window on a specific virtual
+desktop and screen and to prevent focus stealing. A human can then use the
+computer alongside an agent owning that window.
 
 ## 6. State and layout
 
@@ -453,6 +476,7 @@ The properties in §5 through §8 are covered by the suites in
 | large volumes of `dconf-CRITICAL` / `nsSigHandlers` on stderr | Firefox cannot write `$XDG_RUNTIME_DIR`. Cosmetic under a sandbox. |
 | extension loaded, no console output | Check `run.log` for the install line; `browser.log` receives the browser's stdout, which is routed by `devtools.console.stdout.content`, set by the generated profile. |
 | prefs from a `user.js` in the run directory have no effect | That file is not read (§5.4). Use `--preserve-profile` and edit the profile's own `user.js`. |
+| Firefox steals focus and opens on the currently focused screen | Window placement and focus are the window manager's. Start the run with `--window-name NAME` and add a rule matching that class to place the window on a dedicated desktop/screen and prevent focus stealing (§5.8). |
 | `ext send` exits 9 | Nothing is listening on that id, or the id is wrong. The message names the id (§8.4). |
 | `ext send` exits 6 | No answer within 10 s; a listener is awaiting something that never settles. |
 | `ext list` empty | No temporary extension was installed, or the command ran in a different directory. |

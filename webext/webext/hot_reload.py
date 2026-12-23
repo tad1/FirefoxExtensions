@@ -14,6 +14,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 from .rdp_com import sendMsg as rdp_send, rcvMsg as rdp_receive
 from .websock import server as websocket_server
+from .defaults import WINDOW_NAME
 from .exception import InputError
 import signal
 import sys
@@ -147,8 +148,8 @@ class WatchdogHandler(FileSystemEventHandler):
         logger.info(event)
         self.addonController.reload(self.path)
 
-def run_firefox_wrapper(port, clear):
-    return run_firefox(port, clear)
+def run_firefox_wrapper(port, clear, window_name=WINDOW_NAME):
+    return run_firefox(port, clear, window_name=window_name)
 
 
 RUN_EXIT_CODES = {
@@ -196,7 +197,7 @@ def get_extension_id(path):
     return manifest["browser_specific_settings"]["gecko"]["id"]
     
 
-def main(paths=[os.getcwd()], clear=False) -> int:
+def main(paths=[os.getcwd()], clear=False, window_name=WINDOW_NAME) -> int:
     try:
         setup_dot_foxctl_dir()
         port = get_free_tcp_port()
@@ -232,7 +233,7 @@ def main(paths=[os.getcwd()], clear=False) -> int:
                 
         # note, there's a race condition here between a check and lock acquire; in a proper code you'd need to keep this atomic, but I don't care about it here
         
-        firefox = RaisingThread(target=run_firefox_wrapper, args=(port, clear), daemon=True)
+        firefox = RaisingThread(target=run_firefox_wrapper, args=(port, clear, window_name), daemon=True)
         def teardown(signum, frame):
             signal.signal(signum, signal.SIG_DFL)
             RUN_FILE.unlink(missing_ok=True)

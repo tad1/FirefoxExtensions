@@ -6,6 +6,7 @@ import shutil
 from .run_firefox import set_pdeathsig
 from .path import CWD, PROJECT_TEMPLATE_DIRECTORY
 from .log import setConsoleLevel, setFileHandlers
+from .defaults import WINDOW_NAME
 import logging
 
 from . import hot_reload
@@ -20,7 +21,7 @@ def handle_run(args):
     log_numeric_level = logging.getLevelNamesMapping()[args.log]
     setFileHandlers()
     setConsoleLevel(log_numeric_level)
-    return hot_reload.main(paths=args.path, clear=(not args.preserve_profile))
+    return hot_reload.main(paths=args.path, clear=(not args.preserve_profile), window_name = args.window_name)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -32,7 +33,8 @@ def main():
 
     parser_run.add_argument('path', type=str, nargs="*", default=[os.getcwd()])
     parser_run.add_argument('--log', type=str, required=False, default="WARNING", choices=["DEBUG", "INFO", "WARNING", "WARN", "ERROR", "CRITICAL"])
-    parser_run.add_argument('--preserve-profile', action='store_true', help="when set: preserve and reuse existing firefox profile; default behavior is: to remove profile - best effort clean at the end of run, and guaranteed clean with new run.")
+    parser_run.add_argument('--window-name', type=str, required=False, default=WINDOW_NAME, help="Set firefox window class, useful for setting custom window rules.  Defaults to 'webext-firefox'.")
+    parser_run.add_argument('--preserve-profile', action='store_true', help="When set: preserve and reuse existing firefox profile; default behavior is: to remove profile - best effort clean at the end of run, and guaranteed clean with new run.")
     parser_run.set_defaults(func=handle_run)
     
 

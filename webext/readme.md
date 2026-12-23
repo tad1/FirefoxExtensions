@@ -50,6 +50,14 @@ cd FirefoxExtensions/webext
 - Python: `pip install .`
 - Python (editable): `pip install -e .`
 
+## Additional stuff
+
+### Window rules
+
+`webext run` takes a `--window-name` argument; this is useful for creating a workflow.  
+
+Example: on KDE Plasma I set window rules for `webext-agent` to run firefox on a specific virtual desktop on a specific screen without sealing focus.  This allows me to use computer alongside with LLM agent.
+
 
 ## AI Usage
 
